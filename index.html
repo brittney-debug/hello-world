@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hello World</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html { height: 100%; }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--base, #1e1e2e);
+      color: var(--text, #cdd6f4);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* ── Aurora background ─────────────────────────────────────────────── */
+    .aurora {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .blob {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(100px);
+      opacity: 0.13;
+      will-change: transform;
+      animation: drift ease-in-out infinite alternate;
+    }
+
+    @keyframes drift {
+      from { transform: translate(0, 0) scale(1); }
+      to   { transform: translate(var(--tx, 50px), var(--ty, 40px)) scale(var(--ts, 1.12)); }
+    }
+
+    /* ── Confetti canvas ───────────────────────────────────────────────── */
+    #confetti {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    /* ── Hero ──────────────────────────────────────────────────────────── */
+    .hero {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding: 2rem 1.5rem;
+      max-width: 900px;
+      width: 100%;
+    }
+
+    h1 {
+      font-size: clamp(3rem, 10.5vw, 9rem);
+      font-weight: 900;
+      letter-spacing: -0.045em;
+      line-height: 0.93;
+      color: var(--text, #cdd6f4);
+      opacity: 0;
+      transform: translateY(30px);
+      animation: slideUp 1s cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards;
+    }
+
+    .subtitle {
+      margin-top: 1.75rem;
+      font-size: clamp(1rem, 2.4vw, 1.25rem);
+      font-weight: 400;
+      color: var(--subtext0, #a6adc8);
+      line-height: 1.65;
+      letter-spacing: -0.01em;
+      max-width: 500px;
+      margin-inline: auto;
+      opacity: 0;
+      transform: translateY(20px);
+      animation: slideUp 1s cubic-bezier(0.16, 1, 0.3, 1) 0.55s forwards;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 3.5rem;
+      padding: 0.45rem 1.15rem;
+      border-radius: 999px;
+      background: var(--surface0, #313244);
+      color: var(--subtext1, #bac2de);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: default;
+      user-select: none;
+      opacity: 0;
+      animation: fadeIn 0.9s ease 1.1s forwards;
+      transition: background 0.25s ease;
+    }
+
+    .badge:hover { background: var(--surface1, #45475a); }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent, #cba6f7);
+      flex-shrink: 0;
+      animation: breathe 2.8s ease-in-out infinite;
+    }
+
+    /* ── Keyframes ─────────────────────────────────────────────────────── */
+    @keyframes slideUp {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeIn {
+      to { opacity: 1; }
+    }
+
+    @keyframes breathe {
+      0%, 100% { opacity: 1;   transform: scale(1);    }
+      50%       { opacity: 0.3; transform: scale(0.7);  }
+    }
+
+    /* ── Responsive ────────────────────────────────────────────────────── */
+    @media (max-width: 480px) {
+      h1 { letter-spacing: -0.03em; }
+      .badge { margin-top: 2.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="confetti"></canvas>
+  <div class="aurora" id="aurora"></div>
+
+  <main class="hero">
+    <h1>Hello World</h1>
+    <p class="subtitle" id="subtitle"></p>
+    <div class="badge">
+      <div class="dot"></div>
+      <span id="flavor-name">Mocha</span>
+    </div>
+  </main>
+
+<script>
+(function () {
+  'use strict';
+
+  // ── Catppuccin palettes ────────────────────────────────────────────────
+  const PALETTES = {
+    latte: {
+      name: 'Latte',
+      base: '#eff1f5', mantle: '#e6e9ef', crust: '#dce0e8',
+      surface0: '#ccd0da', surface1: '#bcc0cc',
+      text: '#4c4f69', subtext1: '#5c5f77', subtext0: '#6c6f85',
+      rosewater: '#dc8a78', flamingo: '#dd7878', pink: '#ea76cb',
+      mauve: '#8839ef', red: '#d20f39', maroon: '#e64553',
+      peach: '#fe640b', yellow: '#df8e1d', green: '#40a02b',
+      teal: '#179299', sky: '#04a5e5', sapphire: '#209fb5',
+      blue: '#1e66f5', lavender: '#7287fd',
+    },
+    frappe: {
+      name: 'Frappé',
+      base: '#303446', mantle: '#292c3c', crust: '#232634',
+      surface0: '#414559', surface1: '#51576d',
+      text: '#c6d0f5', subtext1: '#b5bfe2', subtext0: '#a5adce',
+      rosewater: '#f2d5cf', flamingo: '#eebebe', pink: '#f4b8e4',
+      mauve: '#ca9ee6', red: '#e78284', maroon: '#ea999c',
+      peach: '#ef9f76', yellow: '#e5c890', green: '#a6d189',
+      teal: '#81c8be', sky: '#99d1db', sapphire: '#85c1dc',
+      blue: '#8caaee', lavender: '#babbf1',
+    },
+    macchiato: {
+      name: 'Macchiato',
+      base: '#24273a', mantle: '#1e2030', crust: '#181926',
+      surface0: '#363a4f', surface1: '#494d64',
+      text: '#cad3f5', subtext1: '#b8c0e0', subtext0: '#a5adcb',
+      rosewater: '#f4dbd6', flamingo: '#f0c6c6', pink: '#f5bde6',
+      mauve: '#c6a0f6', red: '#ed8796', maroon: '#ee99a0',
+      peach: '#f5a97f', yellow: '#eed49f', green: '#a6da95',
+      teal: '#8bd5ca', sky: '#91d7e3', sapphire: '#7dc4e4',
+      blue: '#8aadf4', lavender: '#b7bdf8',
+    },
+    mocha: {
+      name: 'Mocha',
+      base: '#1e1e2e', mantle: '#181825', crust: '#11111b',
+      surface0: '#313244', surface1: '#45475a',
+      text: '#cdd6f4', subtext1: '#bac2de', subtext0: '#a6adc8',
+      rosewater: '#f5e0dc', flamingo: '#f2cdcd', pink: '#f5c2e7',
+      mauve: '#cba6f7', red: '#f38ba8', maroon: '#eba0ac',
+      peach: '#fab387', yellow: '#f9e2af', green: '#a6e3a1',
+      teal: '#94e2d5', sky: '#89dceb', sapphire: '#74c7ec',
+      blue: '#89b4fa', lavender: '#b4befe',
+    },
+  };
+
+  // ── Designer jokes ─────────────────────────────────────────────────────
+  const JOKES = [
+    '"Make the logo bigger." — The client, always.',
+    'A designer walks into a bar. The bar is stunning. Nobody can find the exit.',
+    'I have 847 fonts installed and I used system-ui.',
+    '"It needs more whitespace." — Me, adding 3 more pixels of padding.',
+    'The client wanted "clean and minimal." The invoice was neither.',
+    'CSS: Cascading Sources of Suffering.',
+    'I put the "sans" in losing my sanity over kerning.',
+    '"Can you just make it pop?" Sure, let me open Illustrator and pop something.',
+  ];
+
+  // ── Pick random flavor ─────────────────────────────────────────────────
+  const keys = Object.keys(PALETTES);
+  const palette = PALETTES[keys[Math.floor(Math.random() * keys.length)]];
+  const root = document.documentElement;
+
+  // Apply all palette values as CSS custom properties
+  Object.entries(palette).forEach(([k, v]) => {
+    if (k !== 'name') root.style.setProperty('--' + k, v);
+  });
+  root.style.setProperty('--accent', palette.mauve);
+
+  document.getElementById('flavor-name').textContent = palette.name;
+  document.getElementById('subtitle').textContent =
+    JOKES[Math.floor(Math.random() * JOKES.length)];
+
+  // ── Aurora blobs ───────────────────────────────────────────────────────
+  const BLOB_COLORS = [
+    palette.mauve, palette.blue, palette.teal, palette.pink,
+    palette.lavender, palette.sapphire, palette.green, palette.peach,
+  ];
+
+  // Pre-defined scatter positions (% from top-left), one per blob
+  const POSITIONS = [
+    [  3,  4], [52,  0], [82,  6],
+    [10, 50], [72, 45],
+    [  0, 78], [48, 80], [88, 72],
+  ];
+
+  const auroraEl = document.getElementById('aurora');
+  BLOB_COLORS.forEach((color, i) => {
+    const el = document.createElement('div');
+    el.className = 'blob';
+    const size = 280 + Math.random() * 360;
+    const [bx, by] = POSITIONS[i];
+    const jx = (Math.random() - 0.5) * 12;
+    const jy = (Math.random() - 0.5) * 12;
+    const tx = (Math.random() - 0.5) * 110;
+    const ty = (Math.random() - 0.5) * 90;
+    const ts = 0.82 + Math.random() * 0.48;
+    const dur = 10 + Math.random() * 14;
+    const delay = -(Math.random() * dur);
+    el.style.cssText = [
+      `width:${size}px`,
+      `height:${size}px`,
+      `left:${bx + jx}%`,
+      `top:${by + jy}%`,
+      `background:${color}`,
+      `--tx:${tx}px`,
+      `--ty:${ty}px`,
+      `--ts:${ts}`,
+      `animation-duration:${dur}s`,
+      `animation-delay:${delay}s`,
+    ].join(';');
+    auroraEl.appendChild(el);
+  });
+
+  // ── Confetti ───────────────────────────────────────────────────────────
+  const canvas = document.getElementById('confetti');
+  const ctx    = canvas.getContext('2d');
+  let W = canvas.width  = innerWidth;
+  let H = canvas.height = innerHeight;
+
+  addEventListener('resize', () => {
+    W = canvas.width  = innerWidth;
+    H = canvas.height = innerHeight;
+  });
+
+  const CONF_COLORS = [
+    palette.rosewater, palette.flamingo, palette.pink,  palette.mauve,
+    palette.red,       palette.peach,    palette.yellow, palette.green,
+    palette.teal,      palette.sky,      palette.blue,   palette.lavender,
+  ];
+
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  class Piece {
+    constructor(scatter) {
+      this.spawn(scatter);
+    }
+
+    spawn(scatter) {
+      this.x      = rnd(0, W);
+      this.y      = scatter ? rnd(-H * 0.55, -12) : rnd(-220, -12);
+      this.vx     = rnd(-1.6, 1.6);
+      this.vy     = rnd(1.8, 4.8);
+      this.ax     = rnd(-0.018, 0.018);   // slight horizontal drift over time
+      this.r      = rnd(4, 10);
+      this.ry     = this.r * rnd(0.22, 0.88);
+      this.angle  = rnd(0, Math.PI * 2);
+      this.spin   = rnd(-0.13, 0.13);
+      this.wobble = rnd(0, Math.PI * 2);
+      this.wv     = rnd(0.038, 0.085);
+      this.color  = pick(CONF_COLORS);
+      this.isRect = Math.random() > 0.5;
+    }
+
+    step() {
+      this.wobble += this.wv;
+      this.vx     += this.ax;
+      this.x      += this.vx + Math.sin(this.wobble) * 1.2;
+      this.y      += this.vy;
+      this.angle  += this.spin;
+    }
+
+    alive() { return this.y < H + 24; }
+
+    draw() {
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.rotate(this.angle);
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle   = this.color;
+      if (this.isRect) {
+        ctx.fillRect(-this.r, -this.ry, this.r * 2, this.ry * 2);
+      } else {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, this.r, this.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  const NUM_PIECES  = 190;
+  const FADE_AFTER  = 5600;   // ms before fade starts
+  const FADE_LENGTH = 1800;   // ms fade duration
+  const pieces      = Array.from({ length: NUM_PIECES }, () => new Piece(true));
+  let   t0          = null;
+
+  function frame(ts) {
+    if (!t0) t0 = ts;
+    const elapsed  = ts - t0;
+    const progress = Math.max(0, Math.min(1, (elapsed - FADE_AFTER) / FADE_LENGTH));
+
+    ctx.clearRect(0, 0, W, H);
+    canvas.style.opacity = String(1 - progress);
+
+    if (progress < 1) {
+      for (let i = 0; i < pieces.length; i++) {
+        const p = pieces[i];
+        if (!p.alive()) p.spawn(false);
+        p.step();
+        p.draw();
+      }
+      requestAnimationFrame(frame);
+    } else {
+      canvas.style.display = 'none';
+    }
+  }
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
